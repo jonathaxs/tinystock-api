@@ -33,11 +33,18 @@ services:
       PORT: 3000
       # Dentro do Docker o banco e encontrado pelo nome do servico (db), nao por localhost.
       DATABASE_URL: postgres://tinystock:tinystock@db:5432/tinystock
+      # So para desenvolvimento local. Em producao o segredo fica fora do Git.
+      JWT_SECRET: troque-este-segredo-de-desenvolvimento-local
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 volumes:
   db-data:

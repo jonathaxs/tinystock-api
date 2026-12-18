@@ -1,15 +1,14 @@
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
-import { createApp } from "../src/app.js";
 import { createPool } from "../src/db/pool.js";
-import { TEST_DATABASE_URL } from "./helpers.js";
+import { TEST_DATABASE_URL, testApp } from "./helpers.js";
 
 describe("erros padronizados", () => {
   const pool = createPool(TEST_DATABASE_URL);
   afterAll(() => pool.end());
 
   it("devolve 400 para JSON mal formado", async () => {
-    const res = await request(createApp(pool))
+    const res = await request(testApp(pool))
       .post("/qualquer")
       .set("Content-Type", "application/json")
       .send("{ isso nao e json");
@@ -18,6 +17,10 @@ describe("erros padronizados", () => {
     expect(res.body.error.code).toBe("invalid_json");
   });
 
-  // Exercicio: escreva aqui o teste de rota inexistente.
-  // GET /nao-existe deve responder 404 com error.code igual a "not_found".
+  it("devolve 404 para rota que nao existe", async () => {
+    const res = await request(testApp(pool)).get("/nao-existe");
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("not_found");
+  });
 });

@@ -2,8 +2,16 @@ import { z } from "zod";
 
 // Le as variaveis de ambiente uma vez e falha logo na subida se faltar alguma.
 const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL nao definida"),
+  // Chave que assina os tokens de acesso. Em producao, um valor longo e aleatorio, nunca no Git.
+  JWT_SECRET: z.string().min(32, "JWT_SECRET precisa de pelo menos 32 caracteres"),
+  ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  RESET_CODE_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+  // Pedidos por IP a cada 15 minutos nas rotas de login, cadastro e senha.
+  AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(20),
 });
 
 export type Config = z.infer<typeof schema>;

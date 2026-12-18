@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
+import { AppError } from "../errors.js";
 
 // Formato unico de erro em toda a API: { "error": { "code": "...", "message": "..." } }
 
@@ -9,6 +10,13 @@ export const notFound: RequestHandler = (req, res) => {
 };
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof AppError) {
+    res.status(err.status).json({
+      error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
+    });
+    return;
+  }
+
   // JSON mal formado no corpo da requisicao.
   if (err?.type === "entity.parse.failed") {
     res.status(400).json({ error: { code: "invalid_json", message: "Corpo da requisicao nao e um JSON valido" } });
