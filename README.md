@@ -2,7 +2,7 @@
 
 API REST do TinyStock, app de estoque e pedidos para pequenos negócios. Ela vai sincronizar os dados entre o app iOS, o app Android e a versão web.
 
-Em construção. Hoje o repositório tem o banco de dados (tabelas, migrações e dados de exemplo), as contas (cadastro, login e recuperação de senha), as rotas de lojas, produtos, estoque, pedidos e relatório, e os testes automatizados.
+Em construção. Hoje o repositório tem o banco de dados (tabelas, migrações e dados de exemplo), as contas (cadastro, login e recuperação de senha), as rotas de lojas, produtos, estoque, pedidos e relatório, a sincronização entre aparelhos, as fotos, e os testes automatizados.
 
 ## Tecnologias
 
@@ -12,6 +12,7 @@ Em construção. Hoje o repositório tem o banco de dados (tabelas, migrações 
 - Zod para validar configuração e dados
 - bcrypt e JWT (jose) para as contas
 - Vitest e Supertest para os testes
+- Armazenamento compatível com S3 (AWS SDK), com RustFS no Docker
 - Docker e Docker Compose
 
 ## Como rodar
@@ -35,7 +36,7 @@ Ao subir, a API aplica as migrações que faltam.
 ### API no Mac, banco no Docker (desenvolvimento)
 
 ```bash
-docker compose up -d --wait db
+docker compose up -d --wait db storage
 npm run db:migrate
 npm run db:seed
 npm run dev
@@ -147,6 +148,18 @@ Todas pedem login e só enxergam as lojas da própria conta. Loja de outra pesso
 - Exclusão é um registro com `deletedAt` preenchido.
 - O cursor é o id da transação no PostgreSQL. O pull para no menor id de transação ainda em andamento (`pg_snapshot_xmin`), então nenhuma mudança fica para trás, mesmo com gravações simultâneas.
 - `updatedAt` mais de 5 minutos no futuro é recusado, para um relógio adiantado não vencer todos os conflitos.
+
+### Fotos
+
+| Método | Caminho                  | Descrição                                                    |
+| ------ | ------------------------ | ------------------------------------------------------------ |
+| POST   | `/photos/uploads`        | Devolve a chave da foto e um link assinado para enviar (PUT) |
+| GET    | `/photos/download?key=`  | Devolve um link assinado para baixar                         |
+
+- A foto não passa pela API: o aparelho envia e baixa direto do armazenamento, pelo link assinado, que vale 10 minutos.
+- O link de envio fixa o tipo (JPEG, PNG, HEIC ou WebP) e o tamanho (até 10 MB); um arquivo diferente é recusado.
+- A chave (`users/<conta>/stores/<loja>/<id>.jpg`) vai no `imageKey` da loja, produto ou variação. Só a própria conta consegue o link de download.
+- Em desenvolvimento, o armazenamento é o RustFS (compatível com S3) no Docker; em produção, o S3 da AWS. O bucket é privado.
 
 Detalhes:
 

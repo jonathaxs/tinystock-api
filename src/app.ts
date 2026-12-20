@@ -13,16 +13,19 @@ import { reportsRouter } from "./routes/reports.js";
 import { stockRouter } from "./routes/stock.js";
 import { storesRouter } from "./routes/stores.js";
 import { syncRouter } from "./routes/sync.js";
+import { photosRouter } from "./routes/photos.js";
+import { type PhotoStorage, s3PhotoStorage } from "./storage/photos.js";
 
 export interface AppDeps {
   pool: pg.Pool;
   config: Config;
   mailer?: Mailer;
+  storage?: PhotoStorage;
 }
 
 // Monta a aplicacao sem abrir porta. Os testes usam esta funcao direto, com o Supertest,
 // trocando o que precisarem (banco de teste, e-mail falso).
-export function createApp({ pool, config, mailer = consoleMailer }: AppDeps): express.Express {
+export function createApp({ pool, config, mailer = consoleMailer, storage = s3PhotoStorage(config) }: AppDeps): express.Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -44,6 +47,7 @@ export function createApp({ pool, config, mailer = consoleMailer }: AppDeps): ex
     reportsRouter(pool),
   );
   app.use("/sync", authenticate(config.JWT_SECRET), syncRouter(pool));
+  app.use("/photos", authenticate(config.JWT_SECRET), photosRouter(pool, storage));
 
   app.use(notFound);
   app.use(errorHandler);

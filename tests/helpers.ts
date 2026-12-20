@@ -15,6 +15,9 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       DATABASE_URL: TEST_DATABASE_URL,
       JWT_SECRET: "segredo-so-para-testes-com-mais-de-32-caracteres",
       AUTH_RATE_LIMIT: "1000",
+      S3_ENDPOINT: "http://localhost:9000",
+      S3_ACCESS_KEY: "tinystock",
+      S3_SECRET_KEY: "tinystock-dev-secret",
     }),
     ...overrides,
   };
