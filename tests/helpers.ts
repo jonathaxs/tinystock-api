@@ -54,3 +54,45 @@ export async function registerUser(app: ReturnType<typeof testApp>, email = uniq
     refreshToken: string;
   };
 }
+
+// Conta nova ja logada, com o cabecalho de autorizacao pronto para as requisicoes.
+export async function signIn(app: ReturnType<typeof testApp>) {
+  const session = await registerUser(app);
+  return { ...session, auth: { Authorization: `Bearer ${session.accessToken}` } };
+}
+
+type Auth = { Authorization: string };
+
+let storeCounter = 0;
+export async function createStore(app: ReturnType<typeof testApp>, auth: Auth, name?: string) {
+  storeCounter += 1;
+  const res = await request(app)
+    .post("/stores")
+    .set(auth)
+    .send({ name: name ?? `Loja ${storeCounter}` });
+  if (res.status !== 201) throw new Error(`Loja falhou: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body.store as { id: string; name: string };
+}
+
+export interface TestProduct {
+  id: string;
+  name: string;
+  stock: number;
+  variants: { id: string; name: string; isDefault: boolean; quantity: number }[];
+}
+
+export async function createProduct(
+  app: ReturnType<typeof testApp>,
+  auth: Auth,
+  storeId: string,
+  body: Record<string, unknown>,
+): Promise<TestProduct> {
+  const res = await request(app).post(`/stores/${storeId}/products`).set(auth).send(body);
+  if (res.status !== 201) throw new Error(`Produto falhou: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body.product as TestProduct;
+}
+
+// Datas relativas a agora, em ISO 8601 (formato que a API recebe).
+export function daysFromNow(days: number): string {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+}

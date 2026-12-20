@@ -2,7 +2,7 @@
 
 API REST do TinyStock, app de estoque e pedidos para pequenos negócios. Ela vai sincronizar os dados entre o app iOS, o app Android e a versão web.
 
-Em construção. Hoje o repositório tem o banco de dados (tabelas, migrações e dados de exemplo), a estrutura da API, as contas (cadastro, login e recuperação de senha) e os testes automatizados.
+Em construção. Hoje o repositório tem o banco de dados (tabelas, migrações e dados de exemplo), as contas (cadastro, login e recuperação de senha), as rotas de lojas, produtos, estoque, pedidos e relatório, e os testes automatizados.
 
 ## Tecnologias
 
@@ -71,6 +71,12 @@ src/
   server.ts       abre a porta e desliga com segurança
   config.ts       lê e valida as variáveis de ambiente
   auth/           senhas, tokens, e-mail e SQL das contas
+  stores/         SQL das lojas
+  products/       SQL de produtos e variações
+  stock/          SQL do estoque e do histórico de movimentações
+  orders/         status, regras e SQL dos pedidos
+  reports/        relatório de vendas com SQL agregado
+  http/           paginação, dinheiro, fuso horário e parâmetros
   db/             conexão com o banco, transações e migrações
   routes/         rotas da API
   middleware/     erros, validação e autenticação
@@ -97,6 +103,46 @@ tests/            testes automatizados
 | DELETE | `/me`                    | Exclui a conta e todos os dados dela (pede a senha)    |
 
 As rotas de `/me` pedem o cabeçalho `Authorization: Bearer <accessToken>`.
+
+### Lojas, produtos, estoque e pedidos
+
+Todas pedem login e só enxergam as lojas da própria conta. Loja de outra pessoa responde 404.
+
+| Método | Caminho                                              | Descrição                                            |
+| ------ | ---------------------------------------------------- | ---------------------------------------------------- |
+| GET    | `/stores`                                            | Lista as lojas (`?archived=true` para as arquivadas) |
+| POST   | `/stores`                                            | Cria uma loja                                        |
+| GET    | `/stores/:storeId`                                   | Uma loja                                             |
+| PATCH  | `/stores/:storeId`                                   | Renomeia, reordena, arquiva ou desarquiva            |
+| DELETE | `/stores/:storeId`                                   | Apaga a loja e o que tem dentro                      |
+| GET    | `/stores/:storeId/products`                          | Lista com `?search=`, `?category=`, `?belowMinimum=` |
+| POST   | `/stores/:storeId/products`                          | Cria o produto, com variações ou com a padrão        |
+| GET    | `/stores/:storeId/products/:productId`               | Um produto, com estoque e variações                  |
+| PATCH  | `/stores/:storeId/products/:productId`               | Edita nome, categoria, preços e estoque mínimo       |
+| DELETE | `/stores/:storeId/products/:productId`               | Apaga (não pode ter pedido em aberto)                |
+| POST   | `/stores/:storeId/products/:productId/variants`      | Adiciona uma variação                                |
+| PATCH  | `/stores/:storeId/variants/:variantId`               | Renomeia uma variação                                |
+| DELETE | `/stores/:storeId/variants/:variantId`               | Apaga uma variação (sempre sobra uma)                |
+| GET    | `/stores/:storeId/variants/:variantId/movements`     | Histórico de estoque da variação                     |
+| POST   | `/stores/:storeId/variants/:variantId/entries`       | Entrada de estoque                                   |
+| POST   | `/stores/:storeId/variants/:variantId/adjustments`   | Ajuste para o saldo contado                          |
+| POST   | `/stores/:storeId/movements/:movementId/reversal`    | Estorna uma entrada ou ajuste                        |
+| GET    | `/stores/:storeId/orders`                            | Lista com `?status=`, `?from=` e `?to=`              |
+| POST   | `/stores/:storeId/orders`                            | Registra o pedido (pronta entrega baixa o estoque)   |
+| GET    | `/stores/:storeId/orders/:orderId`                   | Um pedido, com itens e totais                        |
+| PATCH  | `/stores/:storeId/orders/:orderId`                   | Edita canal, comprador, prazos, rastreio e taxa      |
+| POST   | `/stores/:storeId/orders/:orderId/transition`        | Avança o status (`{ "status": "shipped" }`)          |
+| POST   | `/stores/:storeId/orders/:orderId/cancel`            | Cancela e devolve o estoque da pronta entrega        |
+| GET    | `/stores/:storeId/reports/sales`                     | Vendas, custos, taxas e lucro do período, e filas    |
+
+Detalhes:
+
+- Listas são paginadas com `?limit=` (até 100, padrão 50) e `?offset=`. A resposta traz `page: { limit, offset, total }`.
+- Os ids são UUID. O app pode mandar o `id` que gerou no aparelho; reenviar o mesmo id responde 409 `already_exists`, sem duplicar o pedido nem a baixa de estoque.
+- Dinheiro trafega como texto com 2 casas (`"45.00"`) e é calculado em centavos inteiros, nunca em ponto flutuante.
+- Datas em ISO 8601 com fuso. Prazos e relatórios comparam dias no fuso do cabeçalho `X-Time-Zone` (padrão `America/Sao_Paulo`).
+- Apagar marca `deleted_at` em vez de remover a linha, para a sincronização avisar os outros aparelhos.
+- Estoque nunca fica negativo, e vendas simultâneas da mesma variação são tratadas com trava de linha (`SELECT ... FOR UPDATE`).
 
 Erros seguem sempre o mesmo formato:
 

@@ -2,10 +2,16 @@ import express from "express";
 import type pg from "pg";
 import { consoleMailer, type Mailer } from "./auth/mailer.js";
 import type { Config } from "./config.js";
+import { authenticate } from "./middleware/authenticate.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
+import { ordersRouter } from "./routes/orders.js";
+import { productsRouter } from "./routes/products.js";
+import { reportsRouter } from "./routes/reports.js";
+import { stockRouter } from "./routes/stock.js";
+import { storesRouter } from "./routes/stores.js";
 
 export interface AppDeps {
   pool: pg.Pool;
@@ -24,6 +30,18 @@ export function createApp({ pool, config, mailer = consoleMailer }: AppDeps): ex
   app.use(healthRouter(pool));
   app.use("/auth", authRouter({ pool, config, mailer }));
   app.use(meRouter(pool, config));
+
+  // Tudo dentro de /stores pede login. Cada roteador cuida de uma parte (lojas, produtos...),
+  // e todos filtram pelo usuario do token: ninguem enxerga a loja de outra pessoa.
+  app.use(
+    "/stores",
+    authenticate(config.JWT_SECRET),
+    storesRouter(pool),
+    productsRouter(pool),
+    stockRouter(pool),
+    ordersRouter(pool),
+    reportsRouter(pool),
+  );
 
   app.use(notFound);
   app.use(errorHandler);

@@ -5,3 +5,6 @@ import pg from "pg";
 export function createPool(connectionString: string): pg.Pool {
   return new pg.Pool({ connectionString, max: 10 });
 }
+
+// Quem roda SQL: o pool (uma consulta solta) ou um client dentro de uma transacao.
+export type Db = pg.Pool | pg.PoolClient;
