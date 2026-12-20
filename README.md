@@ -135,6 +135,19 @@ Todas pedem login e só enxergam as lojas da própria conta. Loja de outra pesso
 | POST   | `/stores/:storeId/orders/:orderId/cancel`            | Cancela e devolve o estoque da pronta entrega        |
 | GET    | `/stores/:storeId/reports/sales`                     | Vendas, custos, taxas e lucro do período, e filas    |
 
+### Sincronização
+
+| Método | Caminho                     | Descrição                                                  |
+| ------ | --------------------------- | ---------------------------------------------------------- |
+| GET    | `/sync/changes?cursor=`     | O que mudou no servidor desde o cursor (sem cursor, tudo)  |
+| POST   | `/sync/push`                | Envia o que mudou no aparelho (`stores`, `products`, ...)  |
+
+- O pull devolve `{ cursor, changes }`. O aparelho guarda o `cursor` e manda no próximo pull.
+- Conflito: vale a alteração com o `updatedAt` mais recente. O que chegar mais velho volta em `skipped`, e o aparelho recebe a versão do servidor no próximo pull.
+- Exclusão é um registro com `deletedAt` preenchido.
+- O cursor é o id da transação no PostgreSQL. O pull para no menor id de transação ainda em andamento (`pg_snapshot_xmin`), então nenhuma mudança fica para trás, mesmo com gravações simultâneas.
+- `updatedAt` mais de 5 minutos no futuro é recusado, para um relógio adiantado não vencer todos os conflitos.
+
 Detalhes:
 
 - Listas são paginadas com `?limit=` (até 100, padrão 50) e `?offset=`. A resposta traz `page: { limit, offset, total }`.

@@ -30,6 +30,19 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // Registro apontando para outro que nao existe (chave estrangeira, 23503), por exemplo uma variacao
+  // de um produto que o aparelho ainda nao enviou.
+  if (err?.code === "23503") {
+    res.status(400).json({ error: { code: "missing_reference", message: "Registro aponta para outro que nao existe" } });
+    return;
+  }
+
+  // Regra do banco recusou o valor (CHECK, 23514), por exemplo estoque negativo ou status desconhecido.
+  if (err?.code === "23514") {
+    res.status(400).json({ error: { code: "invalid_data", message: "Valor recusado pelas regras do banco" } });
+    return;
+  }
+
   console.error(err);
   res.status(500).json({ error: { code: "internal_error", message: "Erro interno no servidor" } });
 };

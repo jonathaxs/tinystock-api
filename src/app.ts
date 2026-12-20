@@ -12,6 +12,7 @@ import { productsRouter } from "./routes/products.js";
 import { reportsRouter } from "./routes/reports.js";
 import { stockRouter } from "./routes/stock.js";
 import { storesRouter } from "./routes/stores.js";
+import { syncRouter } from "./routes/sync.js";
 
 export interface AppDeps {
   pool: pg.Pool;
@@ -42,6 +43,7 @@ export function createApp({ pool, config, mailer = consoleMailer }: AppDeps): ex
     ordersRouter(pool),
     reportsRouter(pool),
   );
+  app.use("/sync", authenticate(config.JWT_SECRET), syncRouter(pool));
 
   app.use(notFound);
   app.use(errorHandler);
